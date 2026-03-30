@@ -1,0 +1,191 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{uid}
+    // Fields:
+    //   - uid: string (required, immutable) - Firebase Auth UID
+    //   - name: string (required) - Full name
+    //   - phone: string (required) - Phone number
+    //   - membership_number: string (optional) - Membership ID
+    //   - emergency_phone: string (optional) - Emergency contact
+    //   - email: string (optional) - Email address
+    //   - governorate: string (optional) - Governorate
+    //   - status: string (required, enum: ["pending", "approved"]) - Account status
+    //   - channel_id: string (optional) - ID of the joined channel
+    //   - role: string (required, enum: ["user", "admin"]) - User role
+    //   - is_banned: boolean (optional) - Whether the user is banned
+    //   - personal_photo_url: string (optional) - Profile photo URL
+    //   - lat: number (optional) - Latitude
+    //   - lng: number (optional) - Longitude
+    //   - created_at: string (optional, format: date-time) - Registration timestamp
+    //
+    // Collection: /channels/{channelId}
+    // Fields:
+    //   - name: string (required) - Channel name
+    //   - governorate: string (required) - Governorate
+    //   - agora_app_id: string (optional) - Agora App ID
+    //   - lat: number (optional) - Latitude
+    //   - lng: number (optional) - Longitude
+    //
+    // Collection: /channels/{channelId}/messages/{messageId}
+    // Fields:
+    //   - channel_id: string (required) - Channel ID
+    //   - user_id: string (required) - Sender UID
+    //   - user_name: string (required) - Sender name
+    //   - content: string (required) - Message text
+    //   - sent_at: string (required, format: date-time) - Sent timestamp
+    //
+    // Collection: /posts/{postId}
+    // Fields:
+    //   - user_id: string (required) - Author UID
+    //   - user_name: string (required) - Author name
+    //   - user_image: string (optional) - Author profile image
+    //   - content: string (required) - Post content
+    //   - image: string (optional) - Attached image URL
+    //   - created_at: string (required, format: date-time) - Creation timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          ('email' in request.auth.token && request.auth.token.email.lower() == "woorkjohn@gmail.com"));
+    }
+
+    function isApproved() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    function isNotBanned() {
+      return isAuthenticated() && (!('is_banned' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.is_banned == false);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'name', 'phone', 'role', 'status']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 15 &&
+             data.role in ['user', 'admin'] &&
+             data.status in ['pending', 'approved'] &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             (!('created_at' in data) || isValidDateString(data.created_at));
+    }
+
+    function isValidChannel(data) {
+      return hasRequiredFields(['name', 'governorate']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.governorate is string && data.governorate.size() > 0;
+    }
+
+    function isValidMessage(data) {
+      return hasRequiredFields(['channel_id', 'user_id', 'user_name', 'content', 'sent_at']) &&
+             data.channel_id is string &&
+             data.user_id is string && data.user_id == request.auth.uid &&
+             data.user_name is string && data.user_name.size() > 0 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 2000 &&
+             isValidDateString(data.sent_at);
+    }
+
+    function isValidPost(data) {
+      return hasRequiredFields(['user_id', 'user_name', 'content', 'created_at']) &&
+             data.user_id is string && data.user_id == request.auth.uid &&
+             data.user_name is string && data.user_name.size() > 0 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
+             isValidDateString(data.created_at);
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if true; // Required for custom forgot password flow to check email/phone. WARNING: Privacy leak.
+      allow create: if isAuthenticated() && isOwner(uid) && isValidUser(request.resource.data) && 
+                    request.resource.data.role == 'user' && request.resource.data.status == 'pending';
+      allow update: if isAuthenticated() && (
+                      (isOwner(uid) && isValidUser(request.resource.data) && 
+                       request.resource.data.role == resource.data.role && 
+                       request.resource.data.status == resource.data.status) ||
+                      (isAdmin() && isValidUser(request.resource.data))
+                    );
+      allow delete: if isAdmin();
+    }
+
+    match /reset_requests/{requestId} {
+      allow read: if isAdmin();
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && (resource.data.to_user_id == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+
+    match /locations/{locationId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /channels/{channelId} {
+      allow read: if isAdmin() || (isAuthenticated() && isApproved() && isNotBanned());
+      allow create, update, delete: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() || (isAuthenticated() && isApproved() && isNotBanned());
+        allow create: if isAuthenticated() && isApproved() && isNotBanned() && isValidMessage(request.resource.data);
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    match /posts/{postId} {
+      allow read: if isAdmin() || (isAuthenticated() && isApproved() && isNotBanned());
+      allow create: if isAuthenticated() && isApproved() && isNotBanned() && isValidPost(request.resource.data);
+      allow update: if (isOwner(resource.data.user_id) && isValidPost(request.resource.data)) || isAdmin();
+      allow delete: if isOwner(resource.data.user_id) || isAdmin();
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

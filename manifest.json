@@ -1,0 +1,21 @@
+{
+  "name": "الهلال الأحمر المصري - نظام الاتصالات",
+  "short_name": "ERC Comms",
+  "description": "نظام الاتصالات الصوتية والمرئية للهلال الأحمر المصري",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#e11d48",
+  "icons": [
+    {
+      "src": "https://picsum.photos/seed/erc/192/192",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://picsum.photos/seed/erc/512/512",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

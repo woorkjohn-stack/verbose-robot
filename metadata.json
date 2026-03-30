@@ -1,0 +1,9 @@
+{
+  "name": "اصلي",
+  "description": "نظام متكامل للاتصالات الصوتية والمرئية وتحديد الموقع الجغرافي لفرق الهلال الأحمر المصري الميدانية.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

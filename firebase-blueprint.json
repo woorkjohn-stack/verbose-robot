@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information linked to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string", "description": "Full name" },
+        "phone": { "type": "string", "description": "Phone number" },
+        "membership_number": { "type": "string", "description": "Membership ID" },
+        "emergency_phone": { "type": "string", "description": "Emergency contact" },
+        "email": { "type": "string", "description": "Email address" },
+        "governorate": { "type": "string", "description": "Governorate" },
+        "status": { "type": "string", "enum": ["pending", "approved"], "description": "Account status" },
+        "channel_id": { "type": "string", "description": "ID of the joined channel" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "User role" },
+        "is_banned": { "type": "boolean", "description": "Whether the user is banned" },
+        "personal_photo_url": { "type": "string", "description": "Profile photo URL" },
+        "lat": { "type": "number", "description": "Latitude" },
+        "lng": { "type": "number", "description": "Longitude" },
+        "created_at": { "type": "string", "format": "date-time", "description": "Registration timestamp" }
+      },
+      "required": ["uid", "name", "phone", "role", "status"]
+    },
+    "Channel": {
+      "title": "Channel",
+      "description": "Communication channel for a specific governorate.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Channel name" },
+        "governorate": { "type": "string", "description": "Governorate" },
+        "agora_app_id": { "type": "string", "description": "Agora App ID for this channel" },
+        "lat": { "type": "number", "description": "Latitude" },
+        "lng": { "type": "number", "description": "Longitude" }
+      },
+      "required": ["name", "governorate"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Real-time message in a channel.",
+      "type": "object",
+      "properties": {
+        "channel_id": { "type": "string", "description": "Channel ID" },
+        "user_id": { "type": "string", "description": "Sender UID" },
+        "user_name": { "type": "string", "description": "Sender name" },
+        "content": { "type": "string", "description": "Message text" },
+        "sent_at": { "type": "string", "format": "date-time", "description": "Sent timestamp" }
+      },
+      "required": ["channel_id", "user_id", "content", "sent_at"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Social post in the community feed.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "description": "Author UID" },
+        "user_name": { "type": "string", "description": "Author name" },
+        "user_image": { "type": "string", "description": "Author profile image" },
+        "content": { "type": "string", "description": "Post content" },
+        "image": { "type": "string", "description": "Attached image URL" },
+        "created_at": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["user_id", "user_name", "content", "created_at"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles indexed by UID."
+    },
+    "/channels/{channelId}": {
+      "schema": "Channel",
+      "description": "Available channels."
+    },
+    "/channels/{channelId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages within a channel."
+    },
+    "/posts/{postId}": {
+      "schema": "Post",
+      "description": "Community posts."
+    }
+  }
+}
